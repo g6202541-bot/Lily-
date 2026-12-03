@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animated Coded Lilies</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #030305;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    .overlay-text {
+      position: relative;
+      z-index: 10;
+      color: #ffffff;
+      text-align: center;
+      font-size: clamp(1.5rem, 4vw, 2.6rem);
+      font-weight: 500;
+      line-height: 1.35;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 15px rgba(0, 0, 0, 0.9), 0 0 25px rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+      padding: 0 20px;
+      animation: floatText 4s ease-in-out infinite;
+    }
+
+    @keyframes floatText {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div class="overlay-text">
+    Who needs flowers ?<br />
+    If u can code them!
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    let width, height;
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function createLilyData(relX, relY, scaleMult, baseRot, phaseOffset) {
+      const threads = [];
+      for (let i = 0; i < 80; i++) {
+        threads.push({
+          y: (Math.random() - 0.5) * 260,
+          len: 80 + Math.random() * 190,
+          xOffset: (Math.random() - 0.5) * 60,
+          tilt: (Math.random() - 0.5) * 15,
+          speed: 0.5 + Math.random() * 1.5,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      const petals = [];
+      const petalCount = 6;
+      for (let p = 0; p < petalCount; p++) {
+        const angle = (p * Math.PI * 2) / petalCount + (p % 2 === 0 ? 0.1 : -0.1);
+        const length = 145 + (p % 2) * 15;
+        const maxWidth = 42;
+
+        const hairs = [];
+        for (let f = 0; f < 220; f++) {
+          const t = Math.random();
+          const w = Math.sin(t * Math.PI) * maxWidth;
+          const side = Math.random() > 0.5 ? 1 : -1;
+          hairs.push({
+            px: t * length,
+            py: side * w,
+            hairAngle: (Math.random() - 0.5) * 2.5 + side * 0.8,
+            hairLen: 6 + Math.random() * 18,
+            alpha: 0.08 + Math.random() * 0.22,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        const spots = [];
+        for (let s = 0; s < 45; s++) {
+          const t = 0.15 + Math.random() * 0.65;
+          const spread = Math.sin(t * Math.PI) * maxWidth * 0.65;
+          spots.push({
+            sx: t * length,
+            sy: (Math.random() - 0.5) * 2 * spread,
+            rx: 1.5 + Math.random() * 1.5,
+            ry: 1 + Math.random()
+          });
+        }
+
+        petals.push({
+          angle,
+          length,
+          maxWidth,
+          hairs,
+          spots,
+          phase: p * 0.8
+        });
+      }
+
+      const stamens = [];
+      for (let st = 0; st < 6; st++) {
+        stamens.push({
+          angle: (st * Math.PI * 2) / 6 + 0.3,
+          len: 65 + Math.random() * 20,
+          phase: st * 1.1
+        });
+      }
+
+      return { relX, relY, scaleMult, baseRot, phaseOffset, threads, petals, stamens };
+    }
+
+    const liliesData = [
+      createLilyData(0.35, 0.28, 1.05, -0.2, 0),
+      createLilyData(0.68, 0.38, 1.0, 0.4, 1.8),
+      createLilyData(0.38, 0.66, 0.95, -0.6, 3.5)
+    ];
+
+    function drawLily(lily, cx, cy, scale, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      const rotSway = Math.sin(time * 1.1 + lily.phaseOffset) * 0.06;
+      ctx.rotate(lily.baseRot + rotSway);
+      ctx.scale(scale, scale);
+
+      ctx.lineWidth = 0.6;
+      lily.threads.forEach((tr) => {
+        const driftX = Math.sin(time * tr.speed + tr.phase) * 14;
+        const alpha = 0.04 + (Math.sin(time * 1.5 + tr.phase) + 1) * 0.025;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(-tr.len + tr.xOffset + driftX, tr.y);
+        ctx.lineTo(tr.len + tr.xOffset + driftX, tr.y + tr.tilt);
+        ctx.stroke();
+      });
+
+      lily.petals.forEach((petal) => {
+        ctx.save();
+        const petalWave = Math.sin(time * 1.6 + petal.phase + lily.phaseOffset) * 0.045;
+        const breatheScale = 1 + Math.sin(time * 1.4 + petal.phase) * 0.025;
+        ctx.rotate(petal.angle + petalWave);
+        ctx.scale(breatheScale, 1);
+
+        petal.hairs.forEach((h) => {
+          const flutter = Math.sin(time * 2.8 + h.phase) * 0.28;
+          const shimmer = h.alpha + Math.sin(time * 3 + h.phase) * 0.05;
+          ctx.strokeStyle = `rgba(255, 240, 250, ${Math.max(0.02, shimmer)})`;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(h.px, h.py);
+          ctx.lineTo(
+            h.px + Math.cos(h.hairAngle + flutter) * h.hairLen,
+            h.py + Math.sin(h.hairAngle + flutter) * h.hairLen
+          );
+          ctx.stroke();
+        });
+
+        const grad = ctx.createLinearGradient(0, 0, petal.length, 0);
+        grad.addColorStop(0, '#789e18');
+        grad.addColorStop(0.22, '#c81d55');
+        grad.addColorStop(0.75, '#e02464');
+        grad.addColorStop(1, '#f48fb1');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(
+          petal.length * 0.3, -petal.maxWidth * 1.2,
+          petal.length * 0.75, -petal.maxWidth * 0.8,
+          petal.length, 0
+        );
+        ctx.bezierCurveTo(
+          petal.length * 0.75, petal.maxWidth * 0.8,
+          petal.length * 0.3, petal.maxWidth * 1.2,
+          0, 0
+        );
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(180, 220, 60, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(5, 0);
+        ctx.lineTo(petal.length * 0.85, 0);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(55, 4, 22, 0.75)';
+        petal.spots.forEach((sp) => {
+          ctx.beginPath();
+          ctx.ellipse(sp.sx, sp.sy, sp.rx, sp.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+      });
+
+      lily.stamens.forEach((st) => {
+        const stSway = Math.sin(time * 2.2 + st.phase) * 0.08;
+        const curAngle = st.angle + stSway;
+        const endX = Math.cos(curAngle) * st.len;
+        const endY = Math.sin(curAngle) * st.len;
+
+        ctx.strokeStyle = 'rgba(210, 235, 130, 0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(endX * 0.5, endY * 0.5 + 12, endX, endY);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(endX, endY);
+        ctx.rotate(curAngle + 0.5);
+        ctx.fillStyle = '#d48817';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    const targetFPS = 90;
+    const frameInterval = 1000 / targetFPS;
+    let lastFrameTime = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const elapsed = now - lastFrameTime;
+      if (elapsed < frameInterval) return;
+
+      lastFrameTime = now - (elapsed % frameInterval);
+      const time = now * 0.001;
+
+      ctx.fillStyle = '#030305';
+      ctx.fillRect(0, 0, width, height);
+
+      const minDim = Math.min(width, height);
+      const baseScale = minDim / 650;
+
+      const baseX = width * 0.52;
+      const baseY = height * 1.05;
+
+      const activeLilies = liliesData.map((lily) => {
+        const swayX = Math.sin(time * 1.2 + lily.phaseOffset) * 18 * baseScale;
+        const swayY = Math.cos(time * 0.9 + lily.phaseOffset) * 8 * baseScale;
+        return {
+          data: lily,
+          x: width * lily.relX + swayX,
+          y: height * lily.relY + swayY,
+          scale: baseScale * lily.scaleMult
+        };
+      });
+
+      activeLilies.forEach((item) => {
+        const grad = ctx.createLinearGradient(baseX, baseY, item.x, item.y);
+        grad.addColorStop(0, '#0d2612');
+        grad.addColorStop(1, '#3b6e22');
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 6 * item.scale;
+        ctx.beginPath();
+        ctx.moveTo(baseX, baseY);
+        ctx.quadraticCurveTo(
+          (baseX + item.x) * 0.5,
+          (baseY + item.y) * 0.55,
+          item.x,
+          item.y
+        );
+        ctx.stroke();
+      });
+
+      activeLilies.forEach((item) => {
+        drawLily(item.data, item.x, item.y, item.scale, time);
+      });
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
